@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Canlı GPS Takip</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    body { font-family: sans-serif; max-width: 800px; margin: 1.5rem auto; padding: 0 1rem; }
+    #harita { height: 380px; border-radius: 8px; }
+    #durum { margin: 0.6rem 0; color: #444; }
+    #sohbet { border: 1px solid #ccc; border-radius: 8px; padding: 0.8rem; margin-top: 1rem; }
+    #mesajlar { height: 200px; overflow-y: auto; margin-bottom: 0.6rem; }
+    .ben { text-align: right; color: #0a58ca; margin: 0.3rem 0; }
+    .bot { text-align: left; color: #222; margin: 0.3rem 0; }
+    #giris { display: flex; gap: 0.5rem; }
+    #soru { flex: 1; padding: 0.5rem; font-size: 1rem; }
+    button { padding: 0.5rem 1rem; font-size: 1rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Canlı GPS Takip</h1>
+  <div id="durum">Cihazdan veri bekleniyor...</div>
+  <div id="harita"></div>
+
+  <div id="sohbet">
+    <h3>Konum Asistanı</h3>
+    <div id="mesajlar"></div>
+    <div id="giris">
+      <input id="soru" placeholder="Örn: Cihaz şu an nerede?">
+      <button id="gonder">Gönder</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // ---------- HARİTA ----------
+    const harita = L.map("harita").setView([38.4237, 27.1428], 6);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap"
+    }).addTo(harita);
+
+    let isaret = null;
+    let ilkKonum = true;
+
+    async function konumuGuncelle() {
+      try {
+        const r = await fetch("/api/son-konum");
+        const k = await r.json();
+        if (k.enlem === null) return;
+
+        const nokta = [k.enlem, k.boylam];
+        if (!isaret) {
+          isaret = L.marker(nokta).addTo(harita);
+        } else {
+          isaret.setLatLng(nokta);
+        }
+        if (ilkKonum) {
+          harita.setView(nokta, 16);
+          ilkKonum = false;
+        }
+        document.getElementById("durum").textContent =
+          `Enlem: ${k.enlem.toFixed(5)}  Boylam: ${k.boylam.toFixed(5)}  ` +
+          `(${k.saniye_once} sn önce güncellendi)`;
+      } catch (e) {
+        document.getElementById("durum").textContent = "Sunucuya ulaşılamıyor.";
+      }
+    }
+    konumuGuncelle();
+    setInterval(konumuGuncelle, 3000); // 3 saniyede bir yenile
+
+    // ---------- SOHBET ----------
+    const mesajlar = document.getElementById("mesajlar");
+    const soru = document.getElementById("soru");
+
+    function ekle(sinif, metin) {
+      const d = document.createElement("div");
+      d.className = sinif;
+      d.textContent = metin;   // textContent: güvenli, HTML çalıştırmaz
+      mesajlar.appendChild(d);
+      mesajlar.scrollTop = mesajlar.scrollHeight;
+    }
+
+    async function gonder() {
+      const metin = soru.value.trim();
+      if (!metin) return;
+      ekle("ben", metin);
+      soru.value = "";
+      ekle("bot", "...");
+      const bekleyen = mesajlar.lastChild;
+      try {
+        const r = await fetch("/api/sohbet", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mesaj: metin })
+        });
+        const v = await r.json();
+        bekleyen.textContent = v.cevap;
+      } catch (e) {
+        bekleyen.textContent = "Bir hata oluştu.";
+      }
+    }
+    document.getElementById("gonder").addEventListener("click", gonder);
+    soru.addEventListener("keydown", (e) => { if (e.key === "Enter") gonder(); });
+  </script>
+</body>
+</html>
