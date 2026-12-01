@@ -32,11 +32,12 @@
   const $ = (id) => document.getElementById(id);
   try { $("sifre").value = localStorage.getItem("sifre") || ""; } catch (e) {}
 
-  let izleyici = null, sonGonderim = 0, kilit = null;
+  let izleyici = null, sonGonderim = 0, kilit = null, tekrar = null, sonPoz = null;
 
   function yaz(sinif, metin) { $("durum").innerHTML = '<span class="' + sinif + '"></span>'; $("durum").firstChild.textContent = metin; }
 
   async function gonder(poz) {
+    sonPoz = poz;                          // en son bilinen konumu hatırla
     const simdi = Date.now();
     if (simdi - sonGonderim < 3000) return;   // en fazla 3 saniyede bir
     sonGonderim = simdi;
@@ -63,12 +64,15 @@
     izleyici = navigator.geolocation.watchPosition(gonder,
       (h) => yaz("hata", "Konum alınamadı: " + h.message),
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+    // Konum değişmese bile her 5 saniyede bir son konumu tekrar gönder (site "canlı" kalsın)
+    tekrar = setInterval(() => { if (sonPoz) gonder(sonPoz); }, 5000);
     $("btn").textContent = "Durdur"; $("btn").className = "dur";
   }
 
   function durdur() {
     if (izleyici !== null) navigator.geolocation.clearWatch(izleyici);
     izleyici = null;
+    if (tekrar) { clearInterval(tekrar); tekrar = null; }
     try { if (kilit) kilit.release(); } catch (e) {}
     $("btn").textContent = "Başlat"; $("btn").className = "";
   }
