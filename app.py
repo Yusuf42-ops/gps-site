@@ -36,6 +36,12 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/gonder")
+def gonder():
+    """Telefondan konum göndermek için sayfa (şifre ister)."""
+    return render_template("gonder.html")
+
+
 @app.route("/api/konum", methods=["POST"])
 def konum_al():
     """ESP32 buraya konum gönderir."""
