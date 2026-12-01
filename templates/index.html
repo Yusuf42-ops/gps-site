@@ -1,107 +1,149 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Canlı GPS Takip</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <style>
-    body { font-family: sans-serif; max-width: 800px; margin: 1.5rem auto; padding: 0 1rem; }
-    #harita { height: 380px; border-radius: 8px; }
-    #durum { margin: 0.6rem 0; color: #444; }
-    #sohbet { border: 1px solid #ccc; border-radius: 8px; padding: 0.8rem; margin-top: 1rem; }
-    #mesajlar { height: 200px; overflow-y: auto; margin-bottom: 0.6rem; }
-    .ben { text-align: right; color: #0a58ca; margin: 0.3rem 0; }
-    .bot { text-align: left; color: #222; margin: 0.3rem 0; }
-    #giris { display: flex; gap: 0.5rem; }
-    #soru { flex: 1; padding: 0.5rem; font-size: 1rem; }
-    button { padding: 0.5rem 1rem; font-size: 1rem; cursor: pointer; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canlı GPS Takip</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root {
+    --bg:#f4f6fb; --card:#ffffff; --text:#1c2333; --muted:#6b7488; --line:#e3e7f0;
+    --accent:#2f6df6; --ok:#17a35b; --warn:#e29a0b; --bad:#d9443a; --shadow:0 4px 18px rgba(20,30,60,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0e1220; --card:#171d30; --text:#e8ecf6; --muted:#97a1ba; --line:#262e47; --shadow:0 4px 18px rgba(0,0,0,.35); }
+    .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:960px; margin:0 auto; padding:18px 14px 40px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  h1 { font-size:1.4rem; margin:0; }
+  .pill { display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:999px; font-size:.85rem; font-weight:600; background:var(--card); border:1px solid var(--line); box-shadow:var(--shadow); }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--muted); }
+  .pill.ok .dot { background:var(--ok); animation:blink 1.6s infinite; }
+  .pill.warn .dot { background:var(--warn); }
+  .pill.bad .dot { background:var(--bad); }
+  @keyframes blink { 50% { opacity:.3; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); overflow:hidden; margin-bottom:16px; }
+  #harita { height:min(55vh,460px); min-height:300px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:1px; background:var(--line); border-top:1px solid var(--line); }
+  .stat { background:var(--card); padding:12px 14px; }
+  .stat small { display:block; color:var(--muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; }
+  .stat b { font-size:1.02rem; }
+  .follow { cursor:pointer; border:0; background:var(--accent); color:#fff; font-weight:600; font-size:.9rem; }
+  .follow.off { background:var(--card); color:var(--accent); }
+  .me { width:18px; height:18px; border-radius:50%; background:var(--accent); border:3px solid #fff; box-shadow:0 0 0 0 rgba(47,109,246,.6); animation:pulse 2s infinite; }
+  @keyframes pulse { 70% { box-shadow:0 0 0 16px rgba(47,109,246,0); } 100% { box-shadow:0 0 0 0 rgba(47,109,246,0); } }
+  .chat h2 { font-size:1rem; margin:0; padding:14px 16px; border-bottom:1px solid var(--line); }
+  #mesajlar { height:230px; overflow-y:auto; padding:14px 16px; display:flex; flex-direction:column; gap:8px; }
+  .b { max-width:82%; padding:9px 13px; border-radius:14px; line-height:1.4; font-size:.95rem; white-space:pre-wrap; }
+  .b.ben { align-self:flex-end; background:var(--accent); color:#fff; border-bottom-right-radius:4px; }
+  .b.bot { align-self:flex-start; background:var(--bg); border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; padding:0 16px 10px; }
+  .chip { border:1px solid var(--line); background:var(--bg); color:var(--text); border-radius:999px; padding:6px 12px; font-size:.82rem; cursor:pointer; }
+  .chip:hover { border-color:var(--accent); color:var(--accent); }
+  .giris { display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--line); }
+  #soru { flex:1; padding:11px 14px; font-size:1rem; border-radius:12px; border:1px solid var(--line); background:var(--bg); color:var(--text); outline:none; }
+  #soru:focus { border-color:var(--accent); }
+  #gonder { padding:0 20px; border:0; border-radius:12px; background:var(--accent); color:#fff; font-weight:600; font-size:1rem; cursor:pointer; }
+</style>
 </head>
 <body>
-  <h1>Canlı GPS Takip</h1>
-  <div id="durum">Cihazdan veri bekleniyor...</div>
-  <div id="harita"></div>
+<div class="wrap">
+  <header>
+    <h1>📍 Canlı GPS Takip</h1>
+    <span id="pill" class="pill"><span class="dot"></span><span id="pillYazi">Veri bekleniyor</span></span>
+  </header>
 
-  <div id="sohbet">
-    <h3>Konum Asistanı</h3>
-    <div id="mesajlar"></div>
-    <div id="giris">
-      <input id="soru" placeholder="Örn: Cihaz şu an nerede?">
-      <button id="gonder">Gönder</button>
+  <div class="card">
+    <div id="harita"></div>
+    <div class="stats">
+      <div class="stat"><small>Enlem</small><b id="sEnlem">-</b></div>
+      <div class="stat"><small>Boylam</small><b id="sBoylam">-</b></div>
+      <div class="stat"><small>Hız</small><b id="sHiz">-</b></div>
+      <div class="stat"><small>Son güncelleme</small><b id="sZaman">-</b></div>
+      <button id="takip" class="stat follow">Cihazı takip et</button>
     </div>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script>
-    // ---------- HARİTA ----------
-    const harita = L.map("harita").setView([38.4237, 27.1428], 6);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap"
-    }).addTo(harita);
+  <div class="card chat">
+    <h2>💬 Konum Asistanı</h2>
+    <div id="mesajlar"></div>
+    <div class="chips">
+      <button class="chip">Cihaz şu an nerede?</button>
+      <button class="chip">Hızı ne kadar?</button>
+      <button class="chip">Veri ne kadar eski?</button>
+    </div>
+    <div class="giris">
+      <input id="soru" placeholder="Bir şey sor...">
+      <button id="gonder">Gönder</button>
+    </div>
+  </div>
+</div>
 
-    let isaret = null;
-    let ilkKonum = true;
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const harita = L.map("harita").setView([38.4237, 27.1428], 6);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap" }).addTo(harita);
 
-    async function konumuGuncelle() {
-      try {
-        const r = await fetch("/api/son-konum");
-        const k = await r.json();
-        if (k.enlem === null) return;
+  const ikon = L.divIcon({ className: "", html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
+  const iz = L.polyline([], { color: "#2f6df6", weight: 4, opacity: .6 }).addTo(harita);
+  let isaret = null, takipAcik = true, sonNokta = null;
 
-        const nokta = [k.enlem, k.boylam];
-        if (!isaret) {
-          isaret = L.marker(nokta).addTo(harita);
-        } else {
-          isaret.setLatLng(nokta);
-        }
-        if (ilkKonum) {
-          harita.setView(nokta, 16);
-          ilkKonum = false;
-        }
-        document.getElementById("durum").textContent =
-          `Enlem: ${k.enlem.toFixed(5)}  Boylam: ${k.boylam.toFixed(5)}  ` +
-          `(${k.saniye_once} sn önce güncellendi)`;
-      } catch (e) {
-        document.getElementById("durum").textContent = "Sunucuya ulaşılamıyor.";
-      }
-    }
-    konumuGuncelle();
-    setInterval(konumuGuncelle, 3000); // 3 saniyede bir yenile
+  const $ = (id) => document.getElementById(id);
+  const takipBtn = $("takip");
+  harita.on("dragstart", () => { takipAcik = false; takipBtn.classList.add("off"); takipBtn.textContent = "Cihazı takip et"; });
+  takipBtn.addEventListener("click", () => {
+    takipAcik = true; takipBtn.classList.remove("off"); takipBtn.textContent = "Takip ediliyor ✓";
+    if (sonNokta) harita.setView(sonNokta, Math.max(harita.getZoom(), 16));
+  });
 
-    // ---------- SOHBET ----------
-    const mesajlar = document.getElementById("mesajlar");
-    const soru = document.getElementById("soru");
+  function durum(sinif, yazi) { $("pill").className = "pill " + sinif; $("pillYazi").textContent = yazi; }
 
-    function ekle(sinif, metin) {
-      const d = document.createElement("div");
-      d.className = sinif;
-      d.textContent = metin;   // textContent: güvenli, HTML çalıştırmaz
-      mesajlar.appendChild(d);
-      mesajlar.scrollTop = mesajlar.scrollHeight;
-    }
+  async function guncelle() {
+    try {
+      const k = await (await fetch("/api/son-konum")).json();
+      if (k.enlem === null) { durum("", "Veri bekleniyor"); return; }
+      sonNokta = [k.enlem, k.boylam];
+      if (!isaret) { isaret = L.marker(sonNokta, { icon: ikon }).addTo(harita); harita.setView(sonNokta, 16); takipBtn.textContent = "Takip ediliyor ✓"; }
+      else isaret.setLatLng(sonNokta);
+      const son = iz.getLatLngs().slice(-1)[0];
+      if (!son || son.lat !== k.enlem || son.lng !== k.boylam) iz.addLatLng(sonNokta);
+      if (takipAcik) harita.panTo(sonNokta);
+      $("sEnlem").textContent = k.enlem.toFixed(5);
+      $("sBoylam").textContent = k.boylam.toFixed(5);
+      $("sHiz").textContent = k.hiz != null ? k.hiz + " km/s" : "-";
+      $("sZaman").textContent = k.saniye_once + " sn önce";
+      if (k.saniye_once < 15) durum("ok", "Canlı");
+      else if (k.saniye_once < 120) durum("warn", "Gecikmeli");
+      else durum("bad", "Çevrimdışı");
+    } catch (e) { durum("bad", "Sunucuya ulaşılamıyor"); }
+  }
+  guncelle(); setInterval(guncelle, 3000);
 
-    async function gonder() {
-      const metin = soru.value.trim();
-      if (!metin) return;
-      ekle("ben", metin);
-      soru.value = "";
-      ekle("bot", "...");
-      const bekleyen = mesajlar.lastChild;
-      try {
-        const r = await fetch("/api/sohbet", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mesaj: metin })
-        });
-        const v = await r.json();
-        bekleyen.textContent = v.cevap;
-      } catch (e) {
-        bekleyen.textContent = "Bir hata oluştu.";
-      }
-    }
-    document.getElementById("gonder").addEventListener("click", gonder);
-    soru.addEventListener("keydown", (e) => { if (e.key === "Enter") gonder(); });
-  </script>
+  const kutu = $("mesajlar"), soru = $("soru");
+  function ekle(sinif, metin) {
+    const d = document.createElement("div");
+    d.className = "b " + sinif; d.textContent = metin;
+    kutu.appendChild(d); kutu.scrollTop = kutu.scrollHeight; return d;
+  }
+  ekle("bot", "Merhaba! Cihazın konumunu, hızını ya da verinin ne kadar güncel olduğunu bana sorabilirsin.");
+
+  async function gonder(metin) {
+    metin = (metin || soru.value).trim();
+    if (!metin) return;
+    ekle("ben", metin); soru.value = "";
+    const bekle = ekle("bot", "...");
+    try {
+      const v = await (await fetch("/api/sohbet", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mesaj: metin }) })).json();
+      bekle.textContent = v.cevap;
+    } catch (e) { bekle.textContent = "Bir hata oluştu, tekrar dene."; }
+    kutu.scrollTop = kutu.scrollHeight;
+  }
+  $("gonder").addEventListener("click", () => gonder());
+  soru.addEventListener("keydown", (e) => { if (e.key === "Enter") gonder(); });
+  document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => gonder(c.textContent)));
+</script>
 </body>
 </html>
